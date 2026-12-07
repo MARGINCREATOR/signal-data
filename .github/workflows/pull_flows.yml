@@ -22,6 +22,7 @@ jobs:
         run: |
           git config user.name "Richard B. Price Jr."
           git config user.email "margincreator@users.noreply.github.com"
+          git pull --rebase
           git add data
           git diff --cached --quiet || git commit -m "data: etf flows $(date -u +%Y-%m-%dT%H:%MZ)"
           git push
