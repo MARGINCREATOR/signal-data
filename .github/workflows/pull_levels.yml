@@ -1,0 +1,28 @@
+# Levels relay. Author: Richard B. Price Jr.
+# Deploy as .github/workflows/pull_levels.yml in the public signal-data repo.
+name: pull-levels
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: "41 2,8,14,20 * * *"   # every 6 hours at :41 UTC, offset from flows
+permissions:
+  contents: write
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests==2.32.3
+      - run: python scripts/pull_levels.py data
+      - name: commit data
+        run: |
+          git config user.name "Richard B. Price Jr."
+          git config user.email "margincreator@users.noreply.github.com"
+          git pull --rebase
+          git add data
+          git diff --cached --quiet || git commit -m "data: levels $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push
