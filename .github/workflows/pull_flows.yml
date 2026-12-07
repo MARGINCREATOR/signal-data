@@ -1,0 +1,27 @@
+# ETF flow relay. Author: Richard B. Price Jr.
+# Deploy as .github/workflows/pull_flows.yml in the public signal-data repo.
+name: pull-etf-flows
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: "23 1,7,13,19 * * *"   # every 6 hours at :23 UTC
+permissions:
+  contents: write
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests==2.32.3
+      - run: python scripts/pull_flows.py data
+      - name: commit data
+        run: |
+          git config user.name "Richard B. Price Jr."
+          git config user.email "margincreator@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || git commit -m "data: etf flows $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push
