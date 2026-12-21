@@ -1,5 +1,10 @@
 # Levels relay. Author: Richard B. Price Jr.
 # Deploy as .github/workflows/pull_levels.yml in the public signal-data repo.
+# v2 commit sequence: COMMIT FIRST, then pull --rebase, then push.
+# (git pull --rebase refuses to run with unstaged data files (exit 128,
+# reproduced 2026-12-08), so pulling before committing killed every
+# scheduled run. Committing first keeps the tree clean; the rebase then
+# replays the one data commit over anything the other workflow pushed.)
 name: pull-levels
 on:
   workflow_dispatch: {}
@@ -22,7 +27,8 @@ jobs:
         run: |
           git config user.name "Richard B. Price Jr."
           git config user.email "margincreator@users.noreply.github.com"
-          git pull --rebase
           git add data
-          git diff --cached --quiet || git commit -m "data: levels $(date -u +%Y-%m-%dT%H:%MZ)"
+          if git diff --cached --quiet; then echo "no data changes"; exit 0; fi
+          git commit -m "data: levels $(date -u +%Y-%m-%dT%H:%MZ)"
+          git pull --rebase
           git push
