@@ -206,52 +206,65 @@ def series_bgeometrics(endpoint, min_rows):
     return rows
 
 
-def market_chart_coingecko():
-    """Daily {date: (mcap, price)} full history; last point is the live one."""
-    j = _get_json("https://api.coingecko.com/api/v3/coins/bitcoin/market_chart",
-                  {"vs_currency": "usd", "days": "max", "interval": "daily"})
-    mc, pr = j.get("market_caps"), j.get("prices")
-    if not isinstance(mc, list) or not isinstance(pr, list) or len(mc) < 2500 or len(mc) != len(pr):
-        raise ValueError("coingecko market_chart: unexpected shape (%s mcap rows)"
-                         % (len(mc) if isinstance(mc, list) else "no"))
+def closes_by_date(rows):
+    """[(unix_ts, close)] -> {iso_date: close}, last write wins per date."""
     out = {}
-    for (tms, m), (_, p) in zip(mc, pr):
-        if not (isinstance(m, (int, float)) and isinstance(p, (int, float)) and m > 0 and p > 0):
-            continue
-        d = datetime.datetime.fromtimestamp(tms / 1000, datetime.timezone.utc).date().isoformat()
-        out[d] = (float(m), float(p))
-    if len(out) < 2500:
-        raise ValueError("coingecko market_chart: only %d usable days" % len(out))
+    for ts, c in rows:
+        d = datetime.datetime.fromtimestamp(ts, datetime.timezone.utc).date().isoformat()
+        out[d] = float(c)
     return out
 
 
-def compute_z_nowcast(chart, rp_rows, z_rows, today_iso):
-    """Pure math + self-test. chart: {date:(mcap,price)}; rp_rows/z_rows:
-    sorted [(date,value)]. Returns the metric dict or raises by name."""
-    dates = sorted(chart)
-    if dates[-1] < today_iso:
-        raise ValueError("nowcast: market data ends %s, not today" % dates[-1])
+# The scaling constant k = supply / std(market cap) is IMPLIED by the
+# vendor's own series: on any day, z = supply*(price - realized_price)/std,
+# so k_t = z_t / (price_t - realized_price_t). No market-cap vendor, no
+# supply vendor, no API key: prices come from the same multi-source closes
+# chain the 200WMA already uses (proven from GitHub runners), z and
+# realized price from bitcoin-data.com (proven). k is taken as the median
+# over a recent window, only on days where |price - rp| is large enough to
+# divide by safely, and the whole procedure is re-proven on history every
+# run before a value is allowed out.
+K_MIN_GAP_FRAC = 0.05   # |price - rp| must exceed 5% of price to imply k
+K_WINDOW = 45           # days of implied-k history the median is taken over
+K_MIN_SAMPLES = 10      # medians over fewer implied points are refused
+
+
+def implied_k(dates_sorted, px, rp, z, upto_date):
+    """Median implied k over the K_WINDOW days ending at upto_date."""
+    ks = []
+    for d in reversed(dates_sorted):
+        if d > upto_date:
+            continue
+        if len(ks) >= K_WINDOW:
+            break
+        p = px.get(d); r = rp.get(d); zz = z.get(d)
+        if p is None or r is None or zz is None:
+            continue
+        gap = p - r
+        if abs(gap) < K_MIN_GAP_FRAC * p:
+            continue
+        k = zz / gap
+        if k == k and 0 < k:
+            ks.append(k)
+    if len(ks) < K_MIN_SAMPLES:
+        raise ValueError("implied k: only %d usable days before %s, need %d"
+                         % (len(ks), upto_date, K_MIN_SAMPLES))
+    ks.sort()
+    return ks[len(ks) // 2]
+
+
+def compute_z_nowcast(px_by_date, rp_rows, z_rows, today_iso):
+    """Anchor + delta via implied k. px_by_date: {iso_date: close}.
+    rp_rows / z_rows: sorted [(iso_date, value)]. Raises by name."""
+    px = dict(px_by_date)
     rp = dict(rp_rows)
-    z_true = dict(z_rows)
+    z = dict(z_rows)
     z_dates = [d for d, _ in z_rows]
-
-    # cumulative std of market cap (Welford), snapshot per date
-    std_at, mean, m2 = {}, 0.0, 0.0
-    for i, d in enumerate(dates):
-        x = chart[d][0]
-        delta = x - mean
-        mean += delta / (i + 1)
-        m2 += delta * (x - mean)
-        std_at[d] = (m2 / (i + 1)) ** 0.5 if i > 0 else 0.0
-
-    def z_calc(d, rp_val):
-        m, p = chart[d]
-        supply = m / p
-        rv = rp_val * supply
-        sd = std_at[d]
-        if sd <= 0:
-            raise ValueError("nowcast: zero std at %s" % d)
-        return (m - rv) / sd
+    px_dates = sorted(px)
+    if not px_dates or px_dates[-1] < (datetime.date.fromisoformat(today_iso)
+                                       - datetime.timedelta(days=2)).isoformat():
+        raise ValueError("nowcast: price data ends %s, too old for %s"
+                         % (px_dates[-1] if px_dates else "never", today_iso))
 
     def last_at_or_before(sorted_dates, cutoff):
         lo, hi, best = 0, len(sorted_dates) - 1, None
@@ -263,18 +276,21 @@ def compute_z_nowcast(chart, rp_rows, z_rows, today_iso):
                 hi = mid - 1
         return best
 
-    # simulate the exact operating procedure at the operating lag
+    # re-prove the exact operating procedure at the operating lag
     errs = []
     for d, zt in z_rows[-900:]:
+        if d not in px:
+            continue
         cut = (datetime.date.fromisoformat(d)
                - datetime.timedelta(days=NOWCAST_LAG_DAYS)).isoformat()
         a = last_at_or_before(z_dates, cut)
-        if a is None or a not in chart or d not in chart or a not in rp:
+        if a is None or a not in px:
             continue
         try:
-            z_hat = z_true[a] + (z_calc(d, rp[a]) - z_calc(a, rp[a]))
-        except (ValueError, KeyError):
+            k_a = implied_k(z_dates, px, rp, z, a)
+        except ValueError:
             continue
+        z_hat = z[a] + k_a * (px[d] - px[a])
         errs.append(abs(z_hat - zt))
     if len(errs) < NOWCAST_MIN_OVERLAP:
         raise ValueError("nowcast: only %d simulated days, need %d"
@@ -286,25 +302,23 @@ def compute_z_nowcast(chart, rp_rows, z_rows, today_iso):
         raise ValueError("nowcast: simulated p95 error %.3f exceeds gate %.2f"
                          % (p95, NOWCAST_P95_GATE))
 
-    # the live nowcast: newest true Z anchors the level
+    # the live nowcast: the newest true print anchors the level
     anchor_d, anchor_z = z_rows[-1]
-    if anchor_d not in chart:
-        raise ValueError("nowcast: anchor date %s missing from market data" % anchor_d)
-    anchor_rp_d = last_at_or_before([d for d, _ in rp_rows], anchor_d)
-    if anchor_rp_d is None:
-        raise ValueError("nowcast: no realized price at or before anchor")
-    rp_val = rp[anchor_rp_d]
-    z_now = anchor_z + (z_calc(today_iso, rp_val) - z_calc(anchor_d, rp_val))
+    if anchor_d not in px:
+        raise ValueError("nowcast: anchor date %s missing from price data" % anchor_d)
+    k_a = implied_k(z_dates, px, rp, z, anchor_d)
+    p_now_date = px_dates[-1] if px_dates[-1] <= today_iso else today_iso
+    z_now = anchor_z + k_a * (px[p_now_date] - px[anchor_d])
     if not (Z_SANE_LO <= z_now <= Z_SANE_HI):
         raise ValueError("nowcast: value %.3f outside sane range" % z_now)
-    age = (datetime.date.fromisoformat(today_iso)
+    age = (datetime.date.fromisoformat(p_now_date)
            - datetime.date.fromisoformat(anchor_d)).days
     return {
-        "value": round(z_now, 4), "asOf": today_iso,
-        "source": "computed: anchor+delta (coingecko mcap, bgeometrics z + realized price)",
-        "method": "Z = (MV-RV)/std(MV); level anchored to newest true print, delta from live market data",
+        "value": round(z_now, 4), "asOf": p_now_date,
+        "source": "computed: anchor+delta, implied k (multi-source closes + bgeometrics z/realized price)",
+        "method": "z = anchor z + k*(price move since anchor); k = median implied supply/std from the vendor's own series",
         "anchor": {"date": anchor_d, "z": anchor_z, "ageDays": age,
-                   "realizedPriceDate": anchor_rp_d},
+                   "k": round(k_a, 10)},
         "calibration": {"simulatedDays": len(errs), "lagDays": NOWCAST_LAG_DAYS,
                         "meanAbsErr": round(mean_err, 4), "p95AbsErr": round(p95, 4),
                         "gate": NOWCAST_P95_GATE},
@@ -313,11 +327,19 @@ def compute_z_nowcast(chart, rp_rows, z_rows, today_iso):
 
 def mvrvz_nowcast():
     today_iso = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
-    chart = market_chart_coingecko()
+    now_ts = int(datetime.datetime.now(datetime.timezone.utc).timestamp())
+    rows, errs = None, []
+    for name, getter in CLOSES_SOURCES:
+        try:
+            rows = validate_closes(sorted(set(getter())), now_ts)
+            break
+        except Exception as e:
+            errs.append("%s: %s" % (name, str(e)[:120]))
+    if rows is None:
+        raise ValueError("nowcast closes: all sources failed (%s)" % "; ".join(errs))
     rp_rows = series_bgeometrics("realized-price", 1000)
     z_rows = series_bgeometrics("mvrv-zscore", 1000)
-    return compute_z_nowcast(chart, rp_rows, z_rows, today_iso)
-
+    return compute_z_nowcast(closes_by_date(rows), rp_rows, z_rows, today_iso)
 
 
 MVRVZ_SOURCES = [("computed-nowcast", mvrvz_nowcast),
