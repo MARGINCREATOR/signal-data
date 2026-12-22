@@ -1,6 +1,6 @@
 {
  "author": "Richard B. Price Jr.",
- "generated": "2026-12-21T22:12:43Z",
+ "generated": "2026-12-22T09:29:42Z",
  "unit": "USD",
  "metrics": {
   "wma200": {
@@ -8,19 +8,19 @@
    "asOf": "2026-12-20",
    "method": "SMA of last 200 completed weekly (Sunday UTC) closes",
    "source": "computed from coinbase daily closes",
-   "pulled": "2026-12-21T22:12:43Z"
+   "pulled": "2026-12-22T09:29:42Z"
   },
   "realized_price": {
-   "value": 50823.25,
-   "asOf": "2026-12-14",
+   "value": 50724.34,
+   "asOf": "2026-12-15",
    "source": "bitcoin-data.com (BGeometrics)",
-   "pulled": "2026-12-21T22:12:43Z"
+   "pulled": "2026-12-22T09:29:42Z"
   },
   "mvrv_z": {
-   "value": -0.1643,
-   "asOf": "2026-12-14",
+   "value": -0.2065,
+   "asOf": "2026-12-15",
    "source": "bitcoin-data.com (BGeometrics)",
-   "pulled": "2026-12-21T22:12:43Z"
+   "pulled": "2026-12-22T09:29:42Z"
   }
  }
 }

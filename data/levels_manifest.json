@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-21T22:12:43Z",
+ "generated": "2026-12-22T09:29:42Z",
  "errors": [
   "wma200/cryptocompare: 401 Client Error: Unauthorized for url: https://min-api.cryptocompare.com/data/v2/histoday?fsym=BTC&tsym=USD&limit=1500",
   "mvrv_z/computed-nowcast: 401 Client Error: Unauthorized for url: https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=max&interval=daily"
