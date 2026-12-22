@@ -1,6 +1,6 @@
 {
  "author": "Richard B. Price Jr.",
- "generated": "2026-12-22T09:29:42Z",
+ "generated": "2026-12-22T12:03:12Z",
  "unit": "USD",
  "metrics": {
   "wma200": {
@@ -8,19 +8,33 @@
    "asOf": "2026-12-20",
    "method": "SMA of last 200 completed weekly (Sunday UTC) closes",
    "source": "computed from coinbase daily closes",
-   "pulled": "2026-12-22T09:29:42Z"
+   "pulled": "2026-12-22T12:03:12Z"
   },
   "realized_price": {
    "value": 50724.34,
    "asOf": "2026-12-15",
    "source": "bitcoin-data.com (BGeometrics)",
-   "pulled": "2026-12-22T09:29:42Z"
+   "pulled": "2026-12-22T12:03:12Z"
   },
   "mvrv_z": {
-   "value": -0.2065,
-   "asOf": "2026-12-15",
-   "source": "bitcoin-data.com (BGeometrics)",
-   "pulled": "2026-12-22T09:29:42Z"
+   "value": -0.1725,
+   "asOf": "2026-12-22",
+   "source": "computed: anchor+delta, implied k (multi-source closes + bgeometrics z/realized price)",
+   "method": "z = anchor z + k*(price move since anchor); k = median implied supply/std from the vendor's own series",
+   "anchor": {
+    "date": "2026-12-15",
+    "z": -0.2065,
+    "ageDays": 7,
+    "k": 3.25249e-05
+   },
+   "calibration": {
+    "simulatedDays": 900,
+    "lagDays": 8,
+    "meanAbsErr": 0.0257,
+    "p95AbsErr": 0.0801,
+    "gate": 0.15
+   },
+   "pulled": "2026-12-22T12:03:12Z"
   }
  }
 }
