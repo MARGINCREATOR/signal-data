@@ -1,6 +1,6 @@
 {
  "author": "Richard B. Price Jr.",
- "generated": "2026-12-23T15:00:19Z",
+ "generated": "2026-12-23T23:45:57Z",
  "source": "farside",
  "asset": "BTC",
  "unit": "US$m",
@@ -60,7 +60,7 @@
   },
   {
    "date": "2026-12-23",
-   "total": 0.0
+   "total": -34.0
   }
  ]
 }
