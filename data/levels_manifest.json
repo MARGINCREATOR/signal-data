@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-25T20:04:30Z",
+ "generated": "2026-12-26T00:31:14Z",
  "errors": [
   "wma200/cryptocompare: 401 Client Error: Unauthorized for url: https://min-api.cryptocompare.com/data/v2/histoday?fsym=BTC&tsym=USD&limit=1500"
  ],
