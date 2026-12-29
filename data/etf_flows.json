@@ -1,15 +1,11 @@
 {
  "author": "Richard B. Price Jr.",
- "generated": "2026-12-28T23:25:51Z",
+ "generated": "2026-12-29T08:27:12Z",
  "source": "farside",
  "asset": "BTC",
  "unit": "US$m",
- "row_count": 13,
+ "row_count": 12,
  "rows": [
-  {
-   "date": "2026-12-09",
-   "total": 177.1
-  },
   {
    "date": "2026-12-10",
    "total": -40.8
@@ -56,7 +52,7 @@
   },
   {
    "date": "2026-12-28",
-   "total": 2.1
+   "total": 147.8
   }
  ]
 }
