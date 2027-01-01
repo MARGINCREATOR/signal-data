@@ -1,11 +1,11 @@
 {
- "generated": "2027-01-01T08:32:48Z",
+ "generated": "2027-01-01T20:54:59Z",
  "errors": [],
  "attempts": [],
  "source": "farside",
  "row_count": 13,
  "latest": {
   "date": "2026-12-31",
-  "total": 0.0
+  "total": -32.4
  }
 }
